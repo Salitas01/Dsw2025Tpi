@@ -1,6 +1,6 @@
 name: Build and Deploy to Azure App Service
-/k:"ics2026-backend"
-/o:"iycs-2026"
+/k:"Salitas01_Dsw2025Tpi"
+/o:"ics2026backend"
 on:
   push:
     branches: [development, main]
