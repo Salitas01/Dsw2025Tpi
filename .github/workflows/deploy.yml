@@ -17,23 +17,83 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: 1. Obtener el código
-        uses: actions/checkout@v4
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          fetch-depth: 0
 
-      - name: 2. Instalar .NET 8
+      - name: 2. Configurar JDK 21
+        uses: actions/setup-java@c1e323688fd81a25caa38c78aa6df2d33d3e20d9 # v4.8.0
+        with:
+          java-version: '21'
+          distribution: zulu
+
+      - name: 3. Instalar .NET 8
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
 
-      - name: 3. Restaurar paquetes NuGet de la solución
+      - name: 4. Cachear paquetes de SonarCloud
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.sonar/cache
+          key: ${{ runner.os }}-sonar
+          restore-keys: ${{ runner.os }}-sonar
+
+      - name: 5. Cachear SonarScanner
+        id: cache-sonar-scanner
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ runner.temp }}/sonar-scanner
+          key: ${{ runner.os }}-sonar-scanner
+          restore-keys: ${{ runner.os }}-sonar-scanner
+
+      - name: 6. Instalar SonarScanner
+        if: steps.cache-sonar-scanner.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          mkdir -p "${{ runner.temp }}/sonar-scanner"
+          dotnet tool install dotnet-sonarscanner --tool-path "${{ runner.temp }}/sonar-scanner"
+
+      - name: 7. Iniciar análisis SonarCloud
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        shell: bash
+        run: >-
+          "${{ runner.temp }}/sonar-scanner/dotnet-sonarscanner"
+          begin
+          /k:"Salitas01_Dsw2025Tpi"
+          /o:"ics2026backend"
+          /d:sonar.token="$SONAR_TOKEN"
+          /d:sonar.cs.opencover.reportsPaths="**/TestResults/**/coverage.opencover.xml"
+          /d:sonar.exclusions="**/bin/**,**/obj/**,**/Migrations/**"
+
+      - name: 8. Restaurar paquetes NuGet de la solución
         run: dotnet restore Dsw2025Tpi.sln
 
-      - name: 4. Compilación limpia (Release)
+      - name: 9. Compilación limpia (Release)
         run: |
           dotnet clean Dsw2025Tpi.sln -c Release
           dotnet build Dsw2025Tpi.sln -c Release --no-restore
 
-      - name: 5. Ejecutar todos los tests
-        run: dotnet test Dsw2025Tpi.sln --no-restore --verbosity normal
+      - name: 10. Ejecutar todos los tests con cobertura OpenCover
+        run: >-
+          dotnet test Dsw2025Tpi.sln
+          -c Release
+          --no-build
+          --no-restore
+          --collect:"XPlat Code Coverage"
+          --verbosity normal
+          -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=opencover
+
+      - name: 11. Finalizar análisis SonarCloud
+        if: always()
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        shell: bash
+        run: >-
+          "${{ runner.temp }}/sonar-scanner/dotnet-sonarscanner"
+          end
+          /d:sonar.token="$SONAR_TOKEN"
 
   # ---------------- CD: imagen Docker + despliegue ----------------
   docker-and-deploy:
@@ -41,7 +101,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: 1. Obtener el código
-        uses: actions/checkout@v4
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
 
       - name: 2. Iniciar sesión en Docker Hub
         if: github.event_name != 'pull_request'
