@@ -1,9 +1,10 @@
-﻿using System;
-using Dsw2025Tpi.Application.Dtos;
+﻿using Dsw2025Tpi.Application.Dtos;
 using Dsw2025Tpi.Application.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
+using System;
+using static Microsoft.EntityFrameworkCore.DbLoggerCategory;
 using static System.Runtime.InteropServices.JavaScript.JSType;
 
 namespace Dsw2025Tpi.Api.Controllers;
@@ -23,13 +24,19 @@ public class ProductsController : ControllerBase
         _logger = logger;
     }
 
-    
     [AllowAnonymous]
     [HttpGet()]
-    public async Task<IActionResult> GetProducts()
+    public async Task<IActionResult> GetProducts([FromQuery] ProductModel.FilterProduct request)
     {
         _logger.LogInformation("Recibida solicitud GET /api/products para obtener todos los productos.");
-        var products = await _service.GetProducts();
+
+        var products = await _service.GetProducts(request);
+
+        if (products == null)
+        {
+            Response.Headers.Append("X-Error-Message", "There are no active products");
+            return NoContent();
+        }
         return Ok(products);
     }
 
@@ -56,14 +63,23 @@ public class ProductsController : ControllerBase
         return Ok(product);
     }
 
-    
     [Authorize(Roles = "Admin")]
     [HttpPost()]
     public async Task<IActionResult> AddProduct([FromBody] ProductModel.Request request)
     {
         _logger.LogInformation("Recibida solicitud POST /api/products para agregar un nuevo producto.");
+
         var created = await _service.AddProduct(request);
-        return CreatedAtAction(nameof(GetProductById), new { id = created.Id }, created);
+
+        var respuestaMinima = new
+        {
+            id = created.Id,
+            sku = created.Sku
+        };
+
+        return CreatedAtAction(nameof(GetProductById), new { id = created.Id }, respuestaMinima);
+
+
     }
 
     [Authorize(Roles = "Admin")]
