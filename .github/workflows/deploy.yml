@@ -1,6 +1,6 @@
+name: Build and Deploy to Azure App Service
 /k:"ics2026-backend"
-/o:"iycs-2026"name: Build and Deploy to Azure App Service
-
+/o:"iycs-2026"
 on:
   push:
     branches: [development, main]
