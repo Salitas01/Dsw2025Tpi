@@ -1,6 +1,5 @@
 name: Build and Deploy to Azure App Service
-/k:"Salitas01_Dsw2025Tpi"
-/o:"ics2026backend"
+
 on:
   push:
     branches: [development, main]
@@ -62,8 +61,8 @@ jobs:
         run: >-
           "${{ runner.temp }}/sonar-scanner/dotnet-sonarscanner"
           begin
-          /k:"IyCS-2026_ICS2026-backend"
-          /o:"iycs-2026"
+          /k:"Salitas01_Dsw2025Tpi"
+          /o:"ics2026backend"
           /d:sonar.token="$SONAR_TOKEN"
           /d:sonar.cs.opencover.reportsPaths="**/TestResults/**/coverage.opencover.xml"
           /d:sonar.exclusions="**/bin/**,**/obj/**,**/Migrations/**"
